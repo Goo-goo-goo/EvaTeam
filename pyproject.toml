@@ -11,8 +11,9 @@ dependencies = [
     "pydantic>=2.14.3",
 ]
 
-[project.scripts]
-evateam = "evateam:main"
+# No console script yet: src/main.py is still empty. Register one here once it
+# exposes a callable, as ``evateam = "src.main:main"`` -- pointing at a module
+# that no longer exists installs a command that fails on first use.
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]

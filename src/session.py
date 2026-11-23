@@ -29,7 +29,6 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .plugins.context.compression import CompressionConfig
-from .plugins.context.manager import ContextManager
 from .provider.provider import InferenceConfig, ModelConfig, ProviderConfig
 from .runtime.fs.config import WorkspaceConfig
 from .runtime.sandbox import SandboxPolicy
@@ -246,7 +245,6 @@ class RuntimeConfig(BaseModel):
     inference_config: InferenceConfig = Field(default=InferenceConfig())
     available_tools: list[ToolSpec] = Field(default_factory=list)
     skills: list[Skill] = Field(default_factory=list)
-    context_manager: ContextManager
     
 class Session(BaseModel):
     """One conversation: what it is working on, and what has been said.
