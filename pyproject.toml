@@ -3,23 +3,31 @@ name = "evateam"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-authors = [{ name = "咕咕咕", email = "874772566@qq.com" }]
 requires-python = ">=3.14"
-dependencies = ["openai>=3.49.0", "pydantic>=2.14.3"]
+authors = [{ name = "咕咕咕", email = "874772566@qq.com" }]
+dependencies = [
+    "httpx>=0.28.1",
+    "openai>=3.49.0",
+    "pydantic>=2.14.3",
+]
 
 [project.scripts]
 evateam = "evateam:main"
-
-[[tool.uv.index]]
-url = "https://pypi.tuna.tsinghua.edu.cn/simple"
-default = true
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]
 build-backend = "uv_build"
 
 [tool.ty.environment]
-root = ["./evateam"]
+root = ["."]
 
 [tool.ty.src]
-include = ["./evateam"]
+include = ["./src"]
+
+[[tool.uv.index]]
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true
+
+[tool.uv.build-backend]
+module-root = ""
+module-name = "src"

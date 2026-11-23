@@ -1,0 +1,68 @@
+"""Which tools a session exposes.
+
+The set *is* the capability boundary. ``read_only`` has no ``bash`` because a
+shell cannot be made read-only by choosing a different name for it, and
+``coding`` has no ``grep``/``find``/``ls`` because ``bash`` already covers them.
+
+    with bash    -> read + write + edit  (what bash does badly)
+    without bash -> read + grep + find + ls  (standing in for bash)
+
+Adding a tool means adding a builder here; a preset naming a builder that does
+not exist yet fails loudly rather than silently shipping a smaller toolset.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from .base import Tool, ToolContext, ToolSet
+from .read import read_tool
+from .write import write_tool
+
+__all__ = ["BUILDERS", "LOCAL_TOOLS", "PRESETS", "build_toolset"]
+
+
+type ToolBuilder = Callable[[ToolContext], Tool]
+
+
+#: Every tool that exists today. Grows as the tools are written.
+BUILDERS: dict[str, ToolBuilder] = {
+    "read": read_tool,
+    "write": write_tool,
+}
+
+
+#: Names served by this repository's own builders. Everything else the model can
+#: call -- MCP tools, plugin tools -- is foreign, and foreign tools are the ones
+#: whose output nothing bounds. Hooks use this to scope themselves::
+#:
+#:     def applies_to(self, tool_name):
+#:         return tool_name not in LOCAL_TOOLS
+#:
+#: Deriving it from ``BUILDERS`` keeps the two from drifting.
+LOCAL_TOOLS: frozenset[str] = frozenset(BUILDERS)
+
+
+#: Named tool sets. Order is the order they appear in the model's prompt.
+PRESETS: dict[str, tuple[str, ...]] = {
+    "coding": ("read", "write", "edit", "bash"),
+    "basic": ("read", "write"),  # what exists today
+}
+
+
+def build_toolset(preset: str, ctx: ToolContext) -> ToolSet:
+    """Build a named set, or fail with the names that are still missing."""
+    try:
+        names = PRESETS[preset]
+    except KeyError:
+        raise ValueError(
+            f"unknown tool preset {preset!r}; known: {sorted(PRESETS)}"
+        ) from None
+
+    missing = [name for name in names if name not in BUILDERS]
+    if missing:
+        raise NotImplementedError(
+            f"preset {preset!r} needs tools that do not exist yet: {missing}"
+        )
+
+    return ToolSet(BUILDERS[name](ctx) for name in names)
