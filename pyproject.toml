@@ -9,6 +9,7 @@ dependencies = [
     "httpx>=0.28.1",
     "openai>=3.49.0",
     "pydantic>=2.14.3",
+    "tiktoken>=0.14.0",
 ]
 
 # No console script yet: src/main.py is still empty. Register one here once it
@@ -20,7 +21,7 @@ requires = ["uv_build>=0.12.19,<0.13.0"]
 build-backend = "uv_build"
 
 [tool.ty.environment]
-root = ["."]
+root = ["./src"]
 
 [tool.ty.src]
 include = ["./src"]

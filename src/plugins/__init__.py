@@ -1,3 +1,3 @@
-from .tools import RetainResults, ToolHook, ToolHookChain
+from plugins.tools import RetainResults, ToolHook, ToolHookChain
 
 __all__ = ["RetainResults", "ToolHook", "ToolHookChain"]

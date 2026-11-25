@@ -1,6 +1,6 @@
 """The tool contract: what the model can call, and what a tool needs to run.
 
-A tool is a :class:`~src.types.chat.ToolSpec` (what the model sees) bound to a
+A tool is a :class:`~src.contracts.chat.ToolSpec` (what the model sees) bound to a
 handler (what actually runs). Dependencies are closed over when the tool is
 built, not passed at call time, so a handler's signature matches its dec lared
 parameters exactly -- no hidden ``workspace`` argument to leak into the schema.
@@ -21,9 +21,9 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
-from ..runtime.fs.workspace import Workspace
-from ..runtime.shell.runner import CommandRunner
-from ..types.chat import ToolSpec
+from runtime.fs.workspace import Workspace
+from runtime.shell.runner import CommandRunner
+from contracts.chat import ToolSpec
 
 __all__ = ["Tool", "ToolContext", "ToolHandler", "ToolSet"]
 

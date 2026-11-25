@@ -23,7 +23,7 @@ from __future__ import annotations
 from abc import ABC
 from collections.abc import Iterable, Iterator
 
-from ...types.chat import ToolCallBlock, ToolResultBlock
+from contracts.chat import ToolCallBlock, ToolResultBlock
 
 __all__ = ["ToolHook", "ToolHookChain"]
 
@@ -53,7 +53,7 @@ class ToolHook(ABC):
 
         ``call`` is frozen, so return a modified copy
         (``call.model_copy(update={"arguments": ...})``) rather than mutating it.
-        Raise :class:`~src.types.errors.ToolError` to refuse the call; the loop
+        Raise :class:`~src.contracts.errors.ToolError` to refuse the call; the loop
         turns it into an error result and the handler never runs.
         """
         return call

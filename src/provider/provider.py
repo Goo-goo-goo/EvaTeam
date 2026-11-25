@@ -4,8 +4,8 @@ from typing import Any, Literal, Self
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
-from ..types.chat import Usage
-from ..types.errors import ProviderError
+from contracts.chat import Usage
+from contracts.errors import ProviderError
 
 
 class CostConfig(BaseModel):

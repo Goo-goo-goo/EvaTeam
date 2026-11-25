@@ -25,11 +25,11 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
-from ...runtime.fs.workspace import Workspace
-from ...tools.truncate import DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, truncate
-from ...types.chat import ToolCallBlock, ToolResultBlock
-from ...types.errors import ToolError
-from .tool_hook import ToolHook
+from runtime.fs.workspace import Workspace
+from tools.truncate import DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, truncate
+from contracts.chat import ToolCallBlock, ToolResultBlock
+from contracts.errors import ToolError
+from plugins.tools.tool_hook import ToolHook
 
 __all__ = ["RetainResults"]
 

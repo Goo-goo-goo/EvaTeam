@@ -28,12 +28,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .plugins.context.compression import CompressionConfig
-from .provider.provider import InferenceConfig, ModelConfig, ProviderConfig
-from .runtime.fs.config import WorkspaceConfig
-from .runtime.sandbox import SandboxPolicy
-from .runtime.skills import Skill
-from .types.chat import (
+from contracts.chat import (
     AssistantMessage,
     Message,
     StopReason,
@@ -44,7 +39,11 @@ from .types.chat import (
     ToolSpec,
     Usage,
 )
-from .types.errors import ProviderError
+from contracts.errors import ProviderError
+from provider.provider import InferenceConfig, ModelConfig, ProviderConfig
+from runtime.fs.config import WorkspaceConfig
+from runtime.sandbox import SandboxPolicy
+from runtime.skills import Skill
 
 __all__ = ["Round", "RoundStatus", "Session"]
 
@@ -238,13 +237,6 @@ class Round(BaseModel):
             delta.append(ToolMessage(content=list(self.tool_results)))
         return delta
 
-class RuntimeConfig(BaseModel):
-    """Runtime configuration for the session."""
-    compression_config: CompressionConfig = Field(default=CompressionConfig())
-    provider_config: ProviderConfig 
-    inference_config: InferenceConfig = Field(default=InferenceConfig())
-    available_tools: list[ToolSpec] = Field(default_factory=list)
-    skills: list[Skill] = Field(default_factory=list)
     
 class Session(BaseModel):
     """One conversation: what it is working on, and what has been said.

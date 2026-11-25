@@ -15,9 +15,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from .base import Tool, ToolContext, ToolSet
-from .read import read_tool
-from .write import write_tool
+from tools.base import Tool, ToolContext, ToolSet
+from tools.read import read_tool
+from tools.write import write_tool
 
 __all__ = ["BUILDERS", "LOCAL_TOOLS", "PRESETS", "build_toolset"]
 

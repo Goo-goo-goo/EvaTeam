@@ -27,8 +27,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-from ..sandbox import SandboxPolicy
-from .config import WorkspaceConfig
+from runtime.sandbox import SandboxPolicy
+from runtime.fs.config import WorkspaceConfig
 
 __all__ = ["DEFAULT_GLOB_LIMIT", "Workspace"]
 

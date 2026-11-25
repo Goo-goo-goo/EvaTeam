@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from .chat import ToolResultBlock
+from contracts.chat import ToolResultBlock
 
 __all__ = ["ErrorKind", "ProviderError", "ToolError"]
 

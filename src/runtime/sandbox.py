@@ -22,11 +22,10 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
+from contracts.errors import ToolError
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-
-from ..types.errors import ToolError
 
 __all__ = [
     "PermissionDenied",

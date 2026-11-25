@@ -24,7 +24,7 @@ from typing import Annotated, Any, Literal, Self
 
 from pydantic import Field
 
-from ._base import ContractModel
+from contracts._base import ContractModel
 
 __all__ = [
     "AssistantMessage",

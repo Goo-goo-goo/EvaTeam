@@ -11,10 +11,10 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import override
 
-from ...types.errors import ToolError
-from ..sandbox import SandboxPolicy, canonicalize, check_mutation
-from .config import WorkspaceConfig
-from .workspace import DEFAULT_GLOB_LIMIT, Workspace
+from contracts.errors import ToolError
+from runtime.sandbox import SandboxPolicy, canonicalize, check_mutation
+from runtime.fs.config import WorkspaceConfig
+from runtime.fs.workspace import DEFAULT_GLOB_LIMIT, Workspace
 
 __all__ = ["LocalWorkspace"]
 

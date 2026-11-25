@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import override
 
-from ..sandbox import SandboxPolicy
+from runtime.sandbox import SandboxPolicy
 
 __all__ = [
     "CommandResult",

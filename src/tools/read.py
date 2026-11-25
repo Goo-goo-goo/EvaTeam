@@ -8,10 +8,10 @@ over.
 
 from __future__ import annotations
 
-from ..types.chat import ToolSpec
-from ..types.errors import ToolError
-from .base import Tool, ToolContext
-from .truncate import DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, format_size, truncate
+from contracts.chat import ToolSpec
+from contracts.errors import ToolError
+from tools.base import Tool, ToolContext
+from tools.truncate import DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, format_size, truncate
 
 __all__ = ["read_tool"]
 

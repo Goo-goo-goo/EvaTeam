@@ -10,8 +10,8 @@ refused path never reaches the disk.
 
 from __future__ import annotations
 
-from ..types.chat import ToolSpec
-from .base import Tool, ToolContext
+from contracts.chat import ToolSpec
+from tools.base import Tool, ToolContext
 
 __all__ = ["write_tool"]
 
