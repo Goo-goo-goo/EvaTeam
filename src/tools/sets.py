@@ -16,6 +16,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from tools.base import Tool, ToolContext, ToolSet
+from tools.bash import bash_tool
+from tools.edit import edit_tool
 from tools.read import read_tool
 from tools.write import write_tool
 
@@ -29,15 +31,19 @@ type ToolBuilder = Callable[[ToolContext], Tool]
 BUILDERS: dict[str, ToolBuilder] = {
     "read": read_tool,
     "write": write_tool,
+    "edit": edit_tool,
+    "bash": bash_tool,
 }
 
 
 #: Names served by this repository's own builders. Everything else the model can
 #: call -- MCP tools, plugin tools -- is foreign, and foreign tools are the ones
-#: whose output nothing bounds. Hooks use this to scope themselves::
+#: whose output nothing bounds. A hook scopes itself with it::
 #:
-#:     def applies_to(self, tool_name):
-#:         return tool_name not in LOCAL_TOOLS
+#:     def after(self, call, result):
+#:         if call.name in LOCAL_TOOLS:
+#:             return result          # local tools bound their own output
+#:         ...
 #:
 #: Deriving it from ``BUILDERS`` keeps the two from drifting.
 LOCAL_TOOLS: frozenset[str] = frozenset(BUILDERS)
@@ -46,7 +52,7 @@ LOCAL_TOOLS: frozenset[str] = frozenset(BUILDERS)
 #: Named tool sets. Order is the order they appear in the model's prompt.
 PRESETS: dict[str, tuple[str, ...]] = {
     "coding": ("read", "write", "edit", "bash"),
-    "basic": ("read", "write"),  # what exists today
+    "basic": ("read", "write"),
 }
 
 

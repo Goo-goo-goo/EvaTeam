@@ -19,6 +19,7 @@ Two rules keep the result valid for a provider:
 
 from __future__ import annotations
 
+from plugins.context.default.transcript import merge_same_role
 from contracts.chat import (
     AssistantMessage,
     Message,
@@ -28,7 +29,7 @@ from contracts.chat import (
     UserMessage,
 )
 
-__all__ = ["collapse_turns", "merge_same_role"]
+__all__ = ["collapse_turns"]
 
 #: Turns left untouched at the end of the transcript.
 KEEP_TURNS = 3
@@ -77,27 +78,3 @@ def collapse_turns(transcript: list[Message], *, keep_turns: int = KEEP_TURNS) -
         collapsed.append(message)
 
     return merge_same_role([*collapsed, *transcript[cutoff:]])
-
-
-def merge_same_role(messages: list[Message]) -> list[Message]:
-    """Fold consecutive messages of one role into a single message.
-
-    Content order is preserved exactly; only the boundary disappears. The earlier
-    message keeps its metadata, which is what the provider reads for role, stop
-    reason and so on.
-    """
-    merged: list[Message] = []
-    for message in messages:
-        previous = merged[-1] if merged else None
-        mergeable = (
-            previous is not None
-            and type(previous) is type(message)
-            and not isinstance(message, SystemMessage)
-        )
-        if mergeable:
-            merged[-1] = previous.model_copy(
-                update={"content": [*previous.content, *message.content]}
-            )
-            continue
-        merged.append(message)
-    return merged

@@ -8,8 +8,11 @@ impossible without editing code.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import config
-from plugins.context.default_manager import CompressionConfig, DefaultContextManager
+from contracts.chat import ToolSpec
+from plugins.context.default import CompressionConfig, DefaultContextManager
 from plugins.context.manager import ContextManager
 from runtime.fs.workspace import Workspace
 
@@ -31,8 +34,9 @@ def build_context_manager(
     *,
     budget_tokens: int | None = None,
     compression: CompressionConfig | None = None,
-    manager_type: str | None = None
-
+    manager_type: str | None = None,
+    tools: "ToolSet | None" = None,
+    measure: "Callable[[list[Message]], int] | None" = None,
 ) -> ContextManager:
     """Wire the context layer for one session.
 
@@ -49,6 +53,8 @@ def build_context_manager(
                 if budget_tokens is not None
                 else config.runtime.CONTEXT_BUDGET_TOKENS
             ),
+            tools=tools,
+            measure=measure,
         )
     else:
         raise ValueError(f"Invalid manager type: {manager_type}")

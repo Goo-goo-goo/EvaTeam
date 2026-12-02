@@ -1,3 +1,4 @@
-from plugins.tools import RetainResults, ToolHook, ToolHookChain
+from plugins.context.default.retainer import RetainResults
+from plugins.tools import ToolHook
 
-__all__ = ["RetainResults", "ToolHook", "ToolHookChain"]
+__all__ = ["RetainResults", "ToolHook"]

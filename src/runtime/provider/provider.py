@@ -74,8 +74,8 @@ class ModelConfig(BaseModel):
     cost: CostConfig
     support_vision: bool = False
     support_function_calling: bool = True
-    max_output_tokens: int | None = None
-    max_input_tokens: int | None = None
+    max_output_tokens: int | None = 8192
+    max_input_tokens: int | None = 2000000
 
 
 class InferenceConfig(BaseModel):
@@ -84,20 +84,43 @@ class InferenceConfig(BaseModel):
 
 class ProviderConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
     name: str  # 适配器/日志/ProviderError.provider
     api_key: SecretStr  # 不再明文
     base_url: str | None = None  # None = 用 SDK 默认
     timeout: float = 60.0
-    max_retries: int = 0  # 重试交给 loop
+    #: Attempts beyond the first, performed by the adapter. A retry is a
+    #: transport concern -- same bytes, same model -- so it belongs next to
+    #: the transport rather than in the loop above it.
+    max_retries: int = 2
     extra_headers: dict[str, str] = Field(default_factory=dict)
     extra_body: dict[str, Any] = Field(default_factory=dict)
     models: list[ModelConfig] = Field(default_factory=list)
+    #: Which model a call uses when it does not name one. A name, not an object:
+    #: ``models`` is the only place a model is described, so nothing can drift.
+    default_model: str | None = None
 
+    def list_models(self) -> list[str]:
+        return [model.model_name for model in self.models]
+    
+    def model(self, name: str | None = None) -> ModelConfig:
+        """Named model, else the default, else the only one. LookupError if none."""
+        wanted = name or self.default_model
+        if wanted is None:
+            if not self.models:
+                raise LookupError(f"provider {self.name!r} has no model")
+            return self.models[0]
+        for candidate in self.models:
+            if candidate.model_name == wanted:
+                return candidate
+        raise LookupError(f"provider {self.name!r} has no model {wanted!r}")
 
 class BaseProvider(ABC):
     def __init__(self, config: ProviderConfig):
         self.config = config
-        self.models: list[ModelConfig] = config.models
+        # A copy: the config is frozen and may be shared between sessions, so
+        # ``add_model`` must not reach back into it.
+        self.models: list[ModelConfig] = list(config.models)
 
     def add_model(self, model: ModelConfig):
         self.models.append(model)

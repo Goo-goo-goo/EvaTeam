@@ -23,7 +23,7 @@ Invariants enforced here (not on the wire):
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Literal, Self
+from typing import Any, Literal, Self
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -40,10 +40,7 @@ from contracts.chat import (
     Usage,
 )
 from contracts.errors import ProviderError
-from provider.provider import InferenceConfig, ModelConfig, ProviderConfig
-from runtime.fs.config import WorkspaceConfig
-from runtime.sandbox import SandboxPolicy
-from runtime.skills import Skill
+from runtime.provider.provider import InferenceConfig, ModelConfig, ProviderConfig
 
 __all__ = ["Round", "RoundStatus", "Session"]
 
@@ -237,13 +234,33 @@ class Round(BaseModel):
             delta.append(ToolMessage(content=list(self.tool_results)))
         return delta
 
+    def to_record(self) -> dict[str, Any]:
+        """The log line this round contributes.
+
+        Only the delta, never ``messages``: the snapshot grows with every round,
+        so writing it each time would make the log quadratic in the length of the
+        conversation. ``ProviderError`` is reduced to its message -- the instance
+        is not serializable, and what a reader needs is what went wrong.
+        """
+        started = self.started_at.isoformat() if self.started_at else None
+        finished = self.finished_at.isoformat() if self.finished_at else None
+        return {
+            "index": self.index,
+            "messages": [_dump(message) for message in self.to_messages()],
+            "started_at": started,
+            "finished_at": finished,
+            "stop_reason": self.stop_reason,
+            "usage": self.usage.model_dump(mode="json"),
+            "error": None if self.error is None else str(self.error.message),
+        }
+
     
 class Session(BaseModel):
     """One conversation: what it is working on, and what has been said.
 
     Pure data -- ``model_dump_json()`` round-trips. Anything that cannot survive
     that trip stays out: the live ``Workspace``, the ``ToolSet`` (it holds
-    handlers), and the ``ToolHookChain`` are built by the assembly layer from
+    handlers), and the ``ToolHook`` are built by the assembly layer from
     the fields below.
 
     ``tools`` names a preset, not a set. :func:`~src.tools.build_toolset` turns
@@ -260,9 +277,13 @@ class Session(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime | None = None
     status: Literal["idle", "running", "failed"] = "idle"
-
-    workspace_config: WorkspaceConfig
-    sandbox_policy: SandboxPolicy 
-    runtime_config: RuntimeConfig
-    
     transcript: list[Message] = Field(default_factory=list)
+
+
+def _dump(message: Message) -> dict[str, Any]:
+    """One message as it is written to the log.
+
+    ``model_dump`` on the instance itself, not through the ``Message`` union, so
+    every variant's own fields survive the round trip.
+    """
+    return message.model_dump(mode="json")

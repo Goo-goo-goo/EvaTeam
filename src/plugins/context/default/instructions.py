@@ -46,19 +46,42 @@ INSTRUCTION_FILES: tuple[str, ...] = ("AGENTS.md", "CLAUDE.md")
 DEFAULT_MAX_BYTES = 65_536
 
 
-def wrap(text: str) -> str:
+#: Added to the opening marker when the block replaces an earlier one, so the
+#: model can tell "this changes what you were told" from "this is the beginning".
+UPDATED = " updated"
+
+#: What detection matches, without the closing bracket: an updated block opens
+#: with ``<workspace-instructions updated>``, which does not contain the plain
+#: opening tag as a substring.
+_MARKER = "<workspace-instructions"
+
+
+def wrap(text: str, *, updated: bool = False) -> str:
     """The block as it appears in the transcript."""
-    return f"{INSTRUCTIONS_OPEN}\n{text}\n{INSTRUCTIONS_CLOSE}"
+    opening = f"<workspace-instructions{UPDATED if updated else ''}>"
+    return f"{opening}\n{text}\n{INSTRUCTIONS_CLOSE}"
+
+
+def injected(transcript: list[Message]) -> str | None:
+    """The instruction text already in the conversation, if any.
+
+    Returns the body of the *last* block, which is the one still in force: an
+    updated block supersedes every earlier one. ``None`` means the conversation
+    has never been given instructions.
+    """
+    found: str | None = None
+    for message in transcript:
+        for block in message.content:
+            if not isinstance(block, TextBlock) or _MARKER not in block.text:
+                continue
+            body = block.text.split(">", 1)[-1]
+            found = body.split(INSTRUCTIONS_CLOSE, 1)[0].strip()
+    return found
 
 
 def already_present(transcript: list[Message]) -> bool:
     """Whether this conversation has already been given its instructions."""
-    return any(
-        INSTRUCTIONS_OPEN in block.text
-        for message in transcript
-        for block in message.content
-        if isinstance(block, TextBlock)
-    )
+    return injected(transcript) is not None
 
 
 def load_instructions(

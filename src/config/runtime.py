@@ -38,5 +38,6 @@ COMPRESSION_PRUNE_TOKENS = 1000
 #: Summary attempts before giving up on reaching the threshold.
 COMPRESSION_RETRIES = 1
 
-# -- user settings ------------------------------------------------------ # 
+# -- user settings ------------------------------------------------------ #
 
+MAX_ROUNDS = 50

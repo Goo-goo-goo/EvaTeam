@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.14"
 authors = [{ name = "咕咕咕", email = "874772566@qq.com" }]
 dependencies = [
+    "ag-ui-protocol>=1.0.0",
     "httpx>=0.28.1",
     "openai>=3.49.0",
     "pydantic>=2.14.3",

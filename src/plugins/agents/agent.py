@@ -7,7 +7,6 @@ from pydantic import BaseModel, Field
 import config
 from plugins.context.manager import ContextManager
 
-
 class SubagentConfig(BaseModel):
     enabled: bool = True
     max_children: int = config.runtime.MAX_CHILD_AGENTS

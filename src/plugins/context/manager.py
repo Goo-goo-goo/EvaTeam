@@ -27,13 +27,16 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
-from contracts.chat import ContentBlock, Message
+from contracts.chat import AssistantMessage, ContentBlock, Message
+from plugins.tools.tool_hook import ToolHook
 
 __all__ = ["ContextManager"]
 
 
 class ContextManager(ABC):
     """挂钩到会话的生命周期上，每个钩子都返回下一份 transcript。"""
+    def __init__(self,*args,**kwargs):
+        pass
 
     @abstractmethod
     def bootstrap(  
@@ -62,11 +65,36 @@ class ContextManager(ABC):
         self, transcript: list[Message]
     ) -> list[Message]:
         """子会话即将启动；返回它的初始 transcript。"""
+        ...
 
     def onSubagentEnded(
         self, transcript: list[Message]
     ) -> list[Message]:
         """子会话已结束；返回父会话的 transcript。"""
+        ...
+
+    @property
+    def tool_hook(self) -> ToolHook | None:
+        """工具结果的上下文也属于上下文，所以由这里决定怎么收。
+
+        返回 ``None`` 表示不干预：工具结果原样进入 transcript。
+        """
+        return None
+
+    def beforeCompact(self, transcript: list[Message]) -> None:
+        """压缩即将发生，这是压缩前的最后观察点。
+
+        只观察，不返回：能改 transcript 就等于第二个压缩策略，会跟真正的那个
+        打架。要备份、计数、通知，在这里做；要改内容，去实现 ``afterTurn``。
+        """
+        ...
+
+    def beforeStop(self, message: AssistantMessage) -> AssistantMessage:
+        """最终回复即将离开 loop，本轮的终点。
+
+        返回要交出去的版本，所以可以改写——脱敏、补格式、加签名。默认原样放行。
+        """
+        return message
 
     def dispose(self, transcript: list[Message]) -> list[Message]:
         """引擎正在关闭。返回用于持久化的 transcript。
@@ -74,3 +102,4 @@ class ContextManager(ABC):
         不再接收 ``params``：到了这一步已经没有进行中的轮次，只剩下要交还
         的最终状态。
         """
+        ...
