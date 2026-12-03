@@ -1,0 +1,206 @@
+/* ------------------------------------------------------------------------- */
+/* Dark theme adjustments                                                     */
+/* ------------------------------------------------------------------------- */
+
+/* tokens.css restates every semantic colour for dark. What remains here are the
+   places app.css writes a literal light value instead of reading a token: glass
+   fills, gradients, and tints that would otherwise stay white on a dark canvas. */
+
+[data-theme='dark'] ::selection {
+  background: rgb(74 149 255 / 30%);
+  color: var(--ink);
+}
+
+[data-theme='dark'] * {
+  scrollbar-color: rgb(197 218 240 / 22%) transparent;
+}
+
+[data-theme='dark'] ::-webkit-scrollbar-thumb {
+  background: rgb(197 218 240 / 18%);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+[data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
+  background: rgb(197 218 240 / 32%);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+[data-theme='dark'] .kbd,
+[data-theme='dark'] .palette-trigger .kbd {
+  border-color: var(--rule);
+  background: rgb(255 255 255 / 6%);
+  color: var(--ink-muted);
+}
+
+[data-theme='dark'] .ambient {
+  background:
+    radial-gradient(1100px 680px at 82% -14%, rgb(37 84 140 / 34%) 0%, transparent 60%),
+    radial-gradient(900px 640px at 2% 106%, rgb(28 62 104 / 30%) 0%, transparent 62%),
+    linear-gradient(180deg, #0b1724 0%, #08121c 100%);
+}
+
+[data-theme='dark'] .ambient-orb-one {
+  background: radial-gradient(circle at 36% 36%, rgb(56 128 224 / 22%), transparent 68%);
+}
+
+[data-theme='dark'] .ambient-orb-two {
+  background: radial-gradient(circle at 58% 38%, rgb(37 92 158 / 20%), transparent 66%);
+}
+
+[data-theme='dark'] .ambient-grid {
+  background-image:
+    linear-gradient(rgb(198 220 245 / 4%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(198 220 245 / 4%) 1px, transparent 1px);
+}
+
+[data-theme='dark'] .topbar-meta:hover,
+[data-theme='dark'] .topbar-meta.is-active {
+  background: rgb(255 255 255 / 6%);
+}
+
+[data-theme='dark'] .turn-avatar-eva {
+  border-color: rgb(74 149 255 / 26%);
+  background: linear-gradient(155deg, #16324f, #102438);
+}
+
+[data-theme='dark'] .user-note {
+  border-color: rgb(74 149 255 / 22%);
+  background: rgb(74 149 255 / 12%);
+}
+
+[data-theme='dark'] .prose :not(pre) > code {
+  border-color: var(--rule);
+  background: rgb(255 255 255 / 7%);
+}
+
+[data-theme='dark'] .error-row,
+[data-theme='dark'] .viewer-error,
+[data-theme='dark'] .bridge-detail {
+  color: #ffb6b1;
+}
+
+[data-theme='dark'] .run-status {
+  border-color: var(--rule);
+  background: rgb(255 255 255 / 5%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
+}
+
+[data-theme='dark'] .empty-orb {
+  border-color: rgb(255 255 255 / 12%);
+  background: linear-gradient(155deg, rgb(35 62 92 / 92%), rgb(20 38 58 / 86%));
+  box-shadow:
+    0 20px 44px -26px rgb(0 0 0 / 70%),
+    inset 0 1px 0 rgb(255 255 255 / 10%);
+}
+
+[data-theme='dark'] .empty-orb-ring {
+  border-color: rgb(74 149 255 / 22%);
+}
+
+[data-theme='dark'] .starter {
+  background: rgb(255 255 255 / 4%);
+}
+
+[data-theme='dark'] .starter:hover {
+  background: rgb(255 255 255 / 8%);
+}
+
+[data-theme='dark'] .tool-slip {
+  background: rgb(255 255 255 / 4%);
+}
+
+[data-theme='dark'] .tool-slip.is-open {
+  background: rgb(255 255 255 / 7%);
+}
+
+[data-theme='dark'] .tool-head:hover {
+  background: rgb(255 255 255 / 5%);
+}
+
+[data-theme='dark'] .plan {
+  background: rgb(255 255 255 / 4%);
+}
+
+[data-theme='dark'] .plan.is-open {
+  background: rgb(255 255 255 / 7%);
+}
+
+[data-theme='dark'] .composer-wrap {
+  background: linear-gradient(to bottom, rgb(10 20 32 / 0%), rgb(10 20 32 / 86%) 40%);
+}
+
+[data-theme='dark'] .composer-input::placeholder {
+  color: #7d93aa;
+}
+
+[data-theme='dark'] .workspace-menu.lg-glass {
+  --lg-glass: rgb(14 28 44 / 94%);
+}
+
+[data-theme='dark'] .workshop-card.lg-glass {
+  --lg-glass: rgb(14 27 42 / 88%);
+}
+
+[data-theme='dark'] .palette.lg-glass {
+  --lg-glass: rgb(12 25 40 / 92%);
+}
+
+[data-theme='dark'] .viewer.lg-glass {
+  --lg-glass: rgb(12 24 38 / 95%);
+}
+
+[data-theme='dark'] .palette-row.is-selected {
+  background: rgb(74 149 255 / 18%);
+}
+
+[data-theme='dark'] .line-meta {
+  background: rgb(255 255 255 / 6%);
+}
+
+[data-theme='dark'] .line-add {
+  background: rgb(40 160 100 / 16%);
+}
+
+[data-theme='dark'] .line-del {
+  background: rgb(210 84 84 / 16%);
+}
+
+[data-theme='dark'] .provider-editor {
+  background: rgb(255 255 255 / 4%);
+}
+
+[data-theme='dark'] .boot {
+  background:
+    radial-gradient(900px 620px at 74% -10%, rgb(37 84 140 / 34%) 0%, transparent 60%),
+    linear-gradient(180deg, #0b1724 0%, #08121c 100%);
+}
+
+[data-theme='dark'] .code-add {
+  color: #5ed3a0;
+}
+
+[data-theme='dark'] .tone-py {
+  color: #6fb3d6;
+}
+
+[data-theme='dark'] .tone-ts {
+  color: #a99be0;
+}
+
+[data-theme='dark'] .tone-config {
+  color: #c8b483;
+}
+
+[data-theme='dark'] .tone-doc {
+  color: #9aaabd;
+}
+
+[data-theme='dark'] .sandbox-block {
+  background: var(--navy-raised);
+}
+
+[data-theme='dark'] .attach-remove {
+  background: rgb(0 0 0 / 66%);
+}

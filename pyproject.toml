@@ -1,0 +1,44 @@
+[project]
+name = "evateam"
+version = "0.2.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+authors = [{ name = "咕咕咕", email = "874772566@qq.com" }]
+dependencies = [
+    "ag-ui-protocol>=1.0.0",
+    "fastapi>=0.115",
+    "httpx>=0.28.1",
+    "openai>=3.49.0",
+    "pydantic>=2.14.3",
+    "tiktoken>=0.14.0",
+    "tomli-w>=1.2.0",
+    "uvicorn>=0.34",
+]
+
+# No console script yet: src/main.py is still empty. Register one here once it
+# exposes a callable, as ``evateam = "src.main:main"`` -- pointing at a module
+# that no longer exists installs a command that fails on first use.
+
+[build-system]
+requires = ["uv_build>=0.12.19,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.ty.environment]
+root = ["./src"]
+
+[tool.ty.src]
+include = ["./src"]
+
+[[tool.uv.index]]
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true
+
+[tool.uv.build-backend]
+module-root = ""
+module-name = "src"
+
+[dependency-groups]
+dev = [
+    "pyinstaller>=6.22.3",
+]

@@ -1,0 +1,149 @@
+:root {
+  /* Brandeis blue, softened into a cold mineral palette for long sessions. */
+  --brandeis: #0070ff;
+  --blue: #0b63ce;
+  --blue-bright: #2f7df6;
+  --blue-ink: #0a4a9e;
+  --blue-soft: #e7f0fd;
+  --blue-wash: #f1f6fd;
+
+  --navy: #0b1d33;
+  --navy-raised: #132a46;
+  --navy-hover: #1a3555;
+  --navy-line: rgb(157 190 226 / 14%);
+  --navy-ink: #eef5fd;
+  --navy-muted: #9db1c8;
+  --navy-faint: #7189a4;
+
+  --canvas: #eef3f9;
+  --canvas-deep: #e4ecf5;
+  --surface: #f8fbff;
+  --surface-raised: #ffffff;
+  --surface-subtle: rgb(255 255 255 / 54%);
+  --surface-hover: rgb(219 232 247 / 48%);
+
+  --ink: #102136;
+  --ink-soft: #344a63;
+  --ink-muted: #566c84;
+  --ink-faint: #6b7f96;
+
+  --rule: #d3dfeb;
+  --rule-strong: #bdcede;
+  --rule-soft: #e2eaf2;
+
+  --oxide: #bd3f43;
+  --oxide-soft: #fcebec;
+  --sage: #19794f;
+  --sage-soft: #e5f4ec;
+
+  --code-bg: #0b1a2b;
+  --code-raised: #122438;
+  --code-line: rgb(177 204 235 / 13%);
+  --code-ink: #dce9f7;
+  --code-muted: #8da6bf;
+
+  --shadow-composer: 0 18px 50px -28px rgb(16 42 74 / 35%);
+  --shadow-float: 0 30px 80px -28px rgb(11 29 51 / 35%);
+  --shadow-drawer: -24px 0 70px -40px rgb(11 29 51 / 35%);
+
+  --font-cjk: "PingFang SC", "Hiragino Sans GB", "Source Han Sans SC", "Noto Sans SC",
+    "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif;
+  --font-ui: "Instrument Sans", var(--font-cjk);
+  --font-prose: "Instrument Sans", var(--font-cjk);
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, var(--font-cjk), monospace;
+
+  --rail: 264px;
+  --workshop: 326px;
+  --status: 29px;
+  --topbar: 58px;
+
+  /* Glisse theme: only public custom properties are set here. */
+  --lg-fill: var(--blue);
+  --lg-on: var(--blue-bright);
+  --lg-destructive: #cf4248;
+  --lg-ring: rgb(0 112 255 / 42%);
+  --lg-glass: rgb(250 253 255 / 62%);
+  --lg-glass-active: rgb(232 241 251 / 82%);
+  --lg-field-glass: rgb(255 255 255 / 58%);
+  --lg-field-glass-active: rgb(235 243 252 / 84%);
+  --lg-selection: rgb(11 99 206 / 12%);
+  --lg-segment-track: rgb(34 76 124 / 9%);
+  --lg-segment-thumb: rgb(255 255 255 / 94%);
+  --lg-sidebar-glass: rgb(11 29 51 / 84%);
+  --lg-sidebar-selection: rgb(84 145 224 / 22%);
+  --lg-sidebar-width: 264px;
+  --lg-sidebar-width-mobile: 286px;
+  --lg-sidebar-inset: 10px;
+  --lg-sidebar-radius: 18px;
+  --lg-blur: 22px;
+  --lg-rim-shine: 0.36;
+  --lg-press-stretch: none;
+  --lg-corner-shape: squircle;
+}
+
+/* Dark is a second set of the same tokens, not a filter: every surface is
+   restated so components that only read tokens switch without knowing it. */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --brandeis: #2f7df6;
+  --blue: #4a95ff;
+  --blue-bright: #66a7ff;
+  --blue-ink: #a6ccff;
+  --blue-soft: rgb(74 149 255 / 18%);
+  --blue-wash: rgb(74 149 255 / 9%);
+
+  --navy: #091624;
+  --navy-raised: #0f2236;
+  --navy-hover: #17304a;
+  --navy-line: rgb(157 190 226 / 12%);
+  --navy-ink: #e8f1fb;
+  --navy-muted: #9db1c8;
+  --navy-faint: #7b91a9;
+
+  --canvas: #0a1420;
+  --canvas-deep: #08111b;
+  --surface: #101d2c;
+  --surface-raised: #16263a;
+  --surface-subtle: rgb(22 38 58 / 54%);
+  --surface-hover: rgb(46 72 104 / 46%);
+
+  --ink: #e8f1fb;
+  --ink-soft: #c6d6e8;
+  --ink-muted: #98adc3;
+  --ink-faint: #7d93aa;
+
+  --rule: #22374d;
+  --rule-strong: #2f4a66;
+  --rule-soft: #1a2b3e;
+
+  --oxide: #ff8f8a;
+  --oxide-soft: rgb(122 42 46 / 34%);
+  --sage: #5ed3a0;
+  --sage-soft: rgb(24 88 60 / 30%);
+
+  --code-bg: #061019;
+  --code-raised: #0c1c2c;
+  --code-line: rgb(177 204 235 / 12%);
+  --code-ink: #dce9f7;
+  --code-muted: #8da6bf;
+
+  --shadow-composer: 0 18px 50px -28px rgb(0 0 0 / 58%);
+  --shadow-float: 0 30px 80px -28px rgb(0 0 0 / 62%);
+  --shadow-drawer: -24px 0 70px -40px rgb(0 0 0 / 62%);
+
+  --lg-fill: #2f7df6;
+  --lg-on: #4a95ff;
+  --lg-destructive: #e0575d;
+  --lg-ring: rgb(74 149 255 / 46%);
+  --lg-glass: rgb(15 29 45 / 74%);
+  --lg-glass-active: rgb(28 47 70 / 86%);
+  --lg-field-glass: rgb(9 21 34 / 64%);
+  --lg-field-glass-active: rgb(20 38 58 / 84%);
+  --lg-selection: rgb(74 149 255 / 22%);
+  --lg-segment-track: rgb(255 255 255 / 7%);
+  --lg-segment-thumb: rgb(54 79 108 / 92%);
+  --lg-sidebar-glass: rgb(7 16 27 / 90%);
+  --lg-sidebar-selection: rgb(84 145 224 / 26%);
+  --lg-rim-shine: 0.18;
+}
