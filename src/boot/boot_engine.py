@@ -23,6 +23,9 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+import tomli_w
+
+from boot.settings import Settings
 from runtime.config import RoundRuntimeConfig, RuntimeConfig
 from runtime.fs.config import DEFAULT_IGNORE, WorkspaceConfig
 from runtime.provider.provider import (
@@ -33,21 +36,31 @@ from runtime.provider.provider import (
 )
 from runtime.sandbox import SandboxPolicy
 
-__all__ = ["BootEngine", "WorkSpaceBootEngine", "load_runtime_config"]
+__all__ = [
+    "BootEngine",
+    "WorkSpaceBootEngine",
+    "load_runtime_config",
+    "load_settings",
+    "round_config",
+    "save_providers",
+]
 
 
 USER_TEMPLATE = """\
 # EvaTeam user settings. Applies to every workspace.
 
-[provider]
+default_provider = "deepseek"
+
+# Readable by you alone (mode 0600). EVATEAM_API_KEY overrides the stored key.
+[[providers]]
 name = "deepseek"
 base_url = "https://api.deepseek.com/v1"
-model = "deepseek-chat"
-# Readable by you alone (mode 0600). EVATEAM_API_KEY overrides it.
 api_key = ""
+default_model = "deepseek-chat"
 
-[model]
-# The window compaction budgets against. Leave empty to disable compaction.
+[[providers.models]]
+name = "deepseek-chat"
+# The window compaction budgets against. Empty leaves compaction off.
 max_input_tokens = 128000
 max_output_tokens = 8192
 """
@@ -57,16 +70,16 @@ WORKSPACE_TEMPLATE = """\
 # EvaTeam settings for this workspace. Overrides the user file.
 
 [tools]
-# basic = read/write; coding = read/write/edit/bash
+# basic = read/write; read_only = read/grep/find/ls;
+# coding = read/write/edit/bash
 preset = "coding"
 
 [sandbox]
 # read-only | workspace-write | full-access
 mode = "workspace-write"
 
-# Uncomment to use a different model here than elsewhere.
-# [provider]
-# model = "deepseek-reasoner"
+# Pin this project to one provider/model. Omit to follow the user default.
+# default_provider = "deepseek"
 
 
 # -- not implemented yet ------------------------------------------------ #
@@ -134,51 +147,164 @@ def load_runtime_config(
     *,
     home: Path | None = None,
 ) -> tuple[RuntimeConfig, RoundRuntimeConfig]:
-    """Read both files and build the two configs a session runs on."""
-    workspace_dir = Path(workspace_dir).expanduser().resolve()
-    user = BootEngine(home).load()
-    project = WorkSpaceBootEngine(workspace_dir).load()
-    merged = _merge(user, project)
+    """Read both files and build the configs a session starts on."""
+    settings = load_settings(workspace_dir, home=home)
+    runtime = build_runtime(settings, workspace_dir)
+    return runtime, round_config(settings)
 
-    provider = merged.get("provider", {})
-    model = merged.get("model", {})
-    sandbox = merged.get("sandbox", {})
-    tools = merged.get("tools", {})
 
-    root = workspace_dir
-    policy = SandboxPolicy(root=root, mode=sandbox.get("mode", "workspace-write"))
-    workspace_config = WorkspaceConfig(root=root, ignore=list(DEFAULT_IGNORE))
+def build_runtime(settings: Settings, workspace_dir: str | Path) -> RuntimeConfig:
+    """Everything about the workspace: where it is, what tools, what confinement."""
+    root = Path(workspace_dir).expanduser().resolve()
+    return RuntimeConfig(
+        tools=settings.tools.preset,
+        workspace_config=WorkspaceConfig(root=root, ignore=list(DEFAULT_IGNORE)),
+        sandbox_policy=SandboxPolicy(root=root, mode=settings.sandbox.mode),
+    )
+
+
+def round_config(
+    settings: Settings,
+    *,
+    provider: str | None = None,
+    model: str | None = None,
+) -> RoundRuntimeConfig:
+    """The per-run half: who answers, and with how large a window.
+
+    Separated from :func:`build_runtime` because it is the part that changes
+    between turns -- a session can switch models without its workspace changing.
+    """
+    chosen = settings.provider(provider)
+    spec = settings.model_spec(chosen.name, model)
 
     provider_config = ProviderConfig(
-        name=provider.get("name", "openai"),
+        name=chosen.name,
         # The environment wins so a CI job can inject a key without touching a
         # file a person owns.
-        api_key=os.environ.get("EVATEAM_API_KEY") or provider.get("api_key") or "",
-        base_url=provider.get("base_url") or None,
+        api_key=os.environ.get("EVATEAM_API_KEY") or chosen.api_key,
+        base_url=chosen.base_url,
         models=[
             ModelConfig(
-                model_name=provider.get("model", "gpt-4o"),
+                model_name=entry.name,
                 cost=CostConfig(),
-                max_input_tokens=model.get("max_input_tokens"),
-                max_output_tokens=model.get("max_output_tokens"),
+                support_vision=entry.support_vision,
+                support_function_calling=entry.support_function_calling,
+                max_input_tokens=entry.max_input_tokens,
+                max_output_tokens=entry.max_output_tokens,
+            )
+            for entry in chosen.models
+        ]
+        or [
+            ModelConfig(
+                model_name=spec.name,
+                cost=CostConfig(),
+                max_input_tokens=spec.max_input_tokens,
+                max_output_tokens=spec.max_output_tokens,
             )
         ],
-        default_model=provider.get("model", "gpt-4o"),
+        default_model=spec.name,
     )
-
-    runtime = RuntimeConfig(
-        tools=tools.get("preset", "coding"),
-        workspace_config=workspace_config,
-        sandbox_policy=policy,
-    )
-    round_runtime = RoundRuntimeConfig(
+    return RoundRuntimeConfig(
         provider_config=provider_config,
         inference_config=InferenceConfig(),
     )
-    return runtime, round_runtime
+
+
+def load_settings(
+    workspace_dir: str | Path = ".",
+    *,
+    home: Path | None = None,
+) -> Settings:
+    """Both files, merged and validated.
+
+    Merged as raw tables before validating, not as models: a workspace file that
+    only sets ``[tools]`` must still be valid, and a model built from it alone
+    would have to invent every other field.
+    """
+    workspace_dir = Path(workspace_dir).expanduser().resolve()
+    user = BootEngine(home).load()
+    project = WorkSpaceBootEngine(workspace_dir).load()
+    return Settings.model_validate(_upgrade(_merge(user, project)))
+
+
+def save_providers(
+    providers: list[dict[str, Any]],
+    *,
+    default: str | None = None,
+    home: Path | None = None,
+) -> Settings:
+    """Rewrite the user file's provider tables, keeping everything else.
+
+    The file is machine-written from here on, so the template's comments are
+    replaced by structure. That is the cost of editing configuration from the UI,
+    and it is why the rest of the file is read back and re-emitted rather than
+    rebuilt from defaults.
+    """
+    engine = BootEngine(home)
+    path = engine.ensure()
+    raw = _read(path)
+
+    raw = _upgrade(raw)
+    raw["providers"] = providers
+
+    # The default must name something that still exists. Deleting the provider it
+    # pointed at is a normal edit, and a dangling name would make every run fail
+    # with a lookup error that says nothing about the delete that caused it.
+    names = [entry.get("name") for entry in providers]
+    if default is not None:
+        raw["default_provider"] = default
+    elif raw.get("default_provider") not in names:
+        if names:
+            raw["default_provider"] = names[0]
+        else:
+            raw.pop("default_provider", None)
+
+    path.write_text(_dump(raw), encoding="utf-8")
+    path.chmod(0o600)
+    return Settings.model_validate(raw)
 
 
 # -- helpers ---------------------------------------------------------------- #
+
+
+def _upgrade(raw: dict[str, Any]) -> dict[str, Any]:
+    """Accept the single-provider file this project shipped first.
+
+    ``[provider]`` named one endpoint and ``[model]`` held its window. Files in
+    that shape are folded into the list form here, so an existing install does not
+    have to be edited by hand.
+    """
+    if "providers" in raw:
+        return raw
+
+    legacy = raw.pop("provider", None)
+    if not isinstance(legacy, dict):
+        return raw
+
+    window = raw.pop("model", None) or {}
+    model_name = legacy.pop("model", None)
+    models: list[dict[str, Any]] = []
+    if model_name:
+        models = [{"name": model_name, **window}]
+
+    name = legacy.pop("name", "openai")
+    raw["providers"] = [{**legacy, "name": name, "models": models}]
+    raw.setdefault("default_provider", name)
+    return raw
+
+
+def _dump(raw: dict[str, Any]) -> str:
+    """TOML has no null, so absent means default. Pruning is what lets a table
+    carry ``None`` in Python and still round-trip through the file."""
+    return tomli_w.dumps(_prune(raw))
+
+
+def _prune(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _prune(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [_prune(item) for item in value]
+    return value
 
 
 def _read(path: Path) -> dict[str, Any]:
