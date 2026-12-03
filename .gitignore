@@ -218,3 +218,27 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Frontend build artifacts and local caches
+frontend/node_modules/
+frontend/out/
+frontend/dist/
+frontend/shots/
+.npm-cache/
+.uv-cache/
+
+# EvaTeam runtime state: session logs, spilled tool output, uploaded images and
+# the workspace config file, all created on first run.
+.evateam/
+
+# Agent tooling state, not part of the project.
+.agents/
+.claude/
+skills-lock.json
+
+# Packaging outputs
+release/
+packaging/build/
+packaging/dist/
+packaging/*.spec
+frontend/*.dmg
