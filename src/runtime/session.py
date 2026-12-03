@@ -177,6 +177,11 @@ class Round(BaseModel):
     def finish(self) -> Self:
         """Stamp the round as over; call once the response (or error) is recorded."""
         self.finished_at = datetime.now(UTC)
+        if self.response is not None and self.response.created_at is None:
+            # The response was assembled from a stream, which carries no wall
+            # clock. Stamp it here so a replay shows the same time the live
+            # conversation did.
+            self.response.created_at = self.finished_at
         return self
 
     def record_results(self, message: ToolMessage) -> None:

@@ -81,6 +81,16 @@ class SessionLog:
     def round(self, round_: Round) -> None:
         self.append({"type": "round", **round_.to_record()})
 
+    def context(self, tokens: int, budget: int | None) -> None:
+        """Record the meter's view after a round.
+
+        The transcript alone cannot be priced exactly: the system prompt is
+        rebuilt at load time and the provider's cache changes what was actually
+        billed. This line is what a replayed UI shows, so it is the measured
+        number rather than a re-estimate.
+        """
+        self.append({"type": "context", "tokens": tokens, "budget": budget})
+
     def checkpoint(self, transcript: list[Message]) -> None:
         """Record the whole current transcript, replacing earlier history."""
         self.append(
@@ -92,6 +102,43 @@ class SessionLog:
 
     def end(self, status: str) -> None:
         self.append({"type": "end", "status": status})
+
+    def model(self, provider: str, model: str) -> None:
+        """Record which model this session answers with from now on."""
+        self.append({"type": "model", "provider": provider, "model": model})
+
+    def selected_model(self) -> tuple[str, str] | None:
+        """The last model the session was pointed at, if it ever was."""
+        chosen: tuple[str, str] | None = None
+        for event in self.events():
+            if event.get("type") != "model":
+                continue
+            provider = event.get("provider")
+            model = event.get("model")
+            if isinstance(provider, str) and isinstance(model, str):
+                chosen = (provider, model)
+        return chosen
+
+    def archive(self) -> None:
+        """Move the session out of the list, without touching the transcript."""
+        self.append({"type": "archive"})
+
+    def unarchive(self) -> None:
+        self.append({"type": "unarchive"})
+
+    def archived(self) -> bool:
+        """Whether the last archive event says this session is archived.
+
+        The last one wins, so archive/unarchive pairs are a toggle rather than a
+        state the writer has to keep consistent.
+        """
+        state = False
+        for event in self.events():
+            if event.get("type") == "archive":
+                state = True
+            elif event.get("type") == "unarchive":
+                state = False
+        return state
 
     # -- reading ------------------------------------------------------------ #
 

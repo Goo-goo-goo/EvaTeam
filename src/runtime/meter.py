@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 
-from contracts.chat import ImageBlock, Message, Usage
+from contracts.chat import ImageBlock, Message, ThinkingBlock, Usage
 from utils.token_estimate import estimate_tokens
 
 __all__ = ["TokenMeter", "estimate_message", "estimate_transcript"]
@@ -43,6 +43,11 @@ def estimate_message(message: Message) -> int:
             # the reference would report a few tokens for something that costs
             # a thousand.
             tokens += _IMAGE_TOKENS
+            continue
+
+        if isinstance(block, ThinkingBlock):
+            # Reasoning is kept in the log for the reader, but the provider
+            # never receives it again, so it costs nothing in the next request.
             continue
 
         text = getattr(block, "text", None) or getattr(block, "content", None)

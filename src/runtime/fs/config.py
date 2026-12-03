@@ -45,6 +45,7 @@ DEFAULT_IGNORE: tuple[str, ...] = (
     "*.pyo",
     "dist",
     "build",
+    "out",
     "target",
 )
 

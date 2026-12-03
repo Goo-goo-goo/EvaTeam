@@ -20,9 +20,11 @@ the loop can tell "try again" from "stop".
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import random
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import openai
@@ -104,6 +106,7 @@ class OpenAIProvider(BaseProvider):
         tools: list[ToolSpec] | None = None,
         tool_choice: ToolChoice = "auto",
         on_delta: Callable[[str], None] | None = None,
+        on_reasoning: Callable[[str], None] | None = None,
     ) -> AssistantMessage:
         """Send one request and return the complete reply.
 
@@ -112,6 +115,10 @@ class OpenAIProvider(BaseProvider):
         assembled here into the same ``AssistantMessage`` a blocking call would
         have produced. ``on_delta`` receives the text as it arrives; pass ``None``
         and nothing is reported, which is what a script wants.
+
+        ``on_reasoning`` receives reasoning tokens (``reasoning_content`` on
+        DeepSeek-style endpoints). They are kept in a ``ThinkingBlock``, apart
+        from the answer, and are never sent back on the next request.
 
         Tool calls are never reported as deltas -- they arrive as fragments of an
         id, a name and a JSON string, and half of one is not useful to anyone.
@@ -131,13 +138,14 @@ class OpenAIProvider(BaseProvider):
         if self.config.extra_body:
             request.update(self.config.extra_body)
 
-        return await self._stream(request, model, on_delta)
+        return await self._stream(request, model, on_delta, on_reasoning)
 
     async def _stream(
         self,
         request: dict[str, Any],
         model: str,
         on_delta: Callable[[str], None] | None,
+        on_reasoning: Callable[[str], None] | None,
     ) -> AssistantMessage:
         """Read the stream to its end, retrying only before anything was sent out.
 
@@ -155,8 +163,14 @@ class OpenAIProvider(BaseProvider):
                 if on_delta is not None:
                     on_delta(text)
 
+            def report_reasoning(text: str) -> None:
+                nonlocal sent
+                sent = True
+                if on_reasoning is not None:
+                    on_reasoning(text)
+
             try:
-                return await self._read(request, model, report)
+                return await self._read(request, model, report, report_reasoning)
             except openai.APIError as exc:
                 failure = _error(exc, self.config.name, model)
                 retryable = failure.retryable and not sent
@@ -170,10 +184,12 @@ class OpenAIProvider(BaseProvider):
         request: dict[str, Any],
         model: str,
         report: Callable[[str], None],
+        report_reasoning: Callable[[str], None],
     ) -> AssistantMessage:
         """Consume one stream and assemble the message it describes."""
         stream = await self._client.chat.completions.create(**request)
 
+        reasoning: list[str] = []
         text: list[str] = []
         calls: dict[int, dict[str, str]] = {}
         finish: str | None = None
@@ -190,6 +206,16 @@ class OpenAIProvider(BaseProvider):
 
             choice = chunk.choices[0]
             delta = choice.delta
+
+            # Providers disagree on the field name; both mean "thinking, not
+            # answering". Anything else that lands here is not a string and is
+            # ignored rather than trusted.
+            thought = getattr(delta, "reasoning_content", None) or getattr(
+                delta, "reasoning", None
+            )
+            if isinstance(thought, str) and thought:
+                reasoning.append(thought)
+                report_reasoning(thought)
 
             if delta.content:
                 text.append(delta.content)
@@ -208,6 +234,7 @@ class OpenAIProvider(BaseProvider):
 
         return _assembled(
             text="".join(text),
+            reasoning="".join(reasoning),
             calls=calls,
             finish=finish,
             usage=usage,
@@ -279,25 +306,38 @@ def _parts(message: Message) -> tuple[str, list[ImageBlock]]:
     texts = []
     images = []
     for block in message.content:
-        if isinstance(block, TextBlock | ThinkingBlock):
+        if isinstance(block, TextBlock):
             texts.append(block.text)
         elif isinstance(block, ImageBlock):
             images.append(block)
+    # Thinking is kept out of the wire on purpose: it is the model's scratch
+    # work, not part of the conversation it should read back.
     return "\n".join(texts), images
 
 
 def _image_url(image: ImageBlock) -> str:
+    """The wire form of one image.
+
+    A local path is read and inlined here rather than at ingestion: the log keeps
+    a path, which stays small, and the bytes only exist for the length of a
+    request.
+    """
     source = image.source
     if source.kind == "url":
         return source.value
+
+    mime = source.mime_type or "image/png"
     if source.kind == "base64":
-        mime = source.mime_type or "image/png"
         return f"data:{mime};base64,{source.value}"
-    raise ProviderError(
-        f"cannot send a local image ({source.value!r}) to an HTTP provider; "
-        "inline it as base64 first",
-        kind="invalid_request",
-    )
+
+    try:
+        data = Path(source.value).read_bytes()
+    except OSError as exc:
+        raise ProviderError(
+            f"cannot read image {source.value!r}: {exc}",
+            kind="invalid_request",
+        ) from exc
+    return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
 
 
 def _tool(spec: ToolSpec) -> dict[str, Any]:
@@ -323,6 +363,7 @@ def _tool_choice(choice: ToolChoice) -> Any:
 def _assembled(
     *,
     text: str,
+    reasoning: str,
     calls: dict[int, dict[str, str]],
     finish: str | None,
     usage: Usage | None,
@@ -330,6 +371,10 @@ def _assembled(
 ) -> AssistantMessage:
     """Turn the pieces a stream delivered into one message."""
     blocks: list[Any] = []
+    # Thinking precedes the answer it produced, which is also the order the UI
+    # replays it in.
+    if reasoning:
+        blocks.append(ThinkingBlock(text=reasoning))
     if text:
         blocks.append(TextBlock(text=text))
 

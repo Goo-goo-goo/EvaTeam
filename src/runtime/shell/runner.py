@@ -36,6 +36,7 @@ __all__ = [
     "CommandRunner",
     "LocalRunner",
     "SeatbeltRunner",
+    "build_runner",
 ]
 
 
@@ -141,6 +142,20 @@ class LocalRunner(CommandRunner):
             timed_out=timed_out,
             truncated=overflowed,
         )
+
+
+def build_runner(policy: SandboxPolicy) -> CommandRunner:
+    """The strongest runner this platform offers for this policy.
+
+    A confinement layer is pointless under ``full-access`` -- the profile would
+    permit everything the plain runner already does, at the cost of a subprocess
+    wrapper per command. Everywhere else the kernel is asked to enforce what the
+    in-process checks can only promise, because a command can write without ever
+    passing through a tool.
+    """
+    if sys.platform == "darwin" and policy.mode != "full-access":
+        return SeatbeltRunner(policy)
+    return LocalRunner()
 
 
 class SeatbeltRunner(CommandRunner):
