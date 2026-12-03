@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="EvaTeam workbench — a local coding agent you can read, review, and stop."
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*;"
+    />
+    <title>EvaTeam</title>
+    <script>
+      // Resolve theme and language before the first paint. The store applies the
+      // same choices again; this only exists so the window never flashes light
+      // on a dark desktop.
+      ;(function () {
+        try {
+          var theme = localStorage.getItem('evateam.theme') || 'system'
+          var dark =
+            theme === 'dark' ||
+            (theme === 'system' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches)
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+          document.documentElement.dataset.themeChoice = theme
+          var stored = localStorage.getItem('evateam.language')
+          var lang =
+            stored === 'zh' || stored === 'en'
+              ? stored
+              : (navigator.language || '').toLowerCase().indexOf('zh') === 0
+                ? 'zh'
+                : 'en'
+          document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
+        } catch (error) {
+          // Storage can be unavailable; the light defaults are still valid.
+        }
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,55 @@
+appId: com.evateam.workbench
+productName: EvaTeam
+copyright: Copyright © 2026 EvaTeam
+
+directories:
+  output: ../release
+  buildResources: resources
+
+files:
+  - out/**/*
+  - package.json
+  - "!node_modules/**/*"
+  - "!**/*.map"
+
+npmRebuild: false
+asar: true
+compression: normal
+
+extraResources:
+  - from: ../packaging/dist/evateam-server
+    to: backend/evateam-server
+  - from: ../packaging/dist/tiktoken-cache
+    to: tiktoken-cache
+  - from: resources/icon.png
+    to: icon.png
+
+mac:
+  category: public.app-category.developer-tools
+  icon: resources/icon.icns
+  identity: "-"
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  darkModeSupport: true
+  minimumSystemVersion: "12.0"
+  target:
+    - target: dmg
+      arch:
+        - arm64
+
+dmg:
+  title: "EvaTeam ${version}"
+  artifactName: "EvaTeam-${version}-${arch}.${ext}"
+  background: resources/dmg-background.png
+  window:
+    width: 620
+    height: 400
+  iconSize: 104
+  contents:
+    - x: 180
+      y: 200
+      type: file
+    - x: 440
+      y: 200
+      type: link
+      path: /Applications
