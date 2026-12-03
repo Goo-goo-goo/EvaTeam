@@ -18,7 +18,11 @@ from collections.abc import Callable
 from tools.base import Tool, ToolContext, ToolSet
 from tools.bash import bash_tool
 from tools.edit import edit_tool
+from tools.find import find_tool
+from tools.grep import grep_tool
+from tools.ls import ls_tool
 from tools.read import read_tool
+from tools.todo import todo_tool
 from tools.write import write_tool
 
 __all__ = ["BUILDERS", "LOCAL_TOOLS", "PRESETS", "build_toolset"]
@@ -33,6 +37,10 @@ BUILDERS: dict[str, ToolBuilder] = {
     "write": write_tool,
     "edit": edit_tool,
     "bash": bash_tool,
+    "grep": grep_tool,
+    "find": find_tool,
+    "ls": ls_tool,
+    "todo": todo_tool,
 }
 
 
@@ -51,7 +59,8 @@ LOCAL_TOOLS: frozenset[str] = frozenset(BUILDERS)
 
 #: Named tool sets. Order is the order they appear in the model's prompt.
 PRESETS: dict[str, tuple[str, ...]] = {
-    "coding": ("read", "write", "edit", "bash"),
+    "coding": ("read", "write", "edit", "bash", "grep", "find", "ls", "todo"),
+    "read_only": ("read", "grep", "find", "ls", "todo"),
     "basic": ("read", "write"),
 }
 
