@@ -6,10 +6,16 @@ from collections.abc import Callable
 
 from ag_ui.core import (
     BaseEvent,
+    ReasoningEndEvent,
+    ReasoningMessageContentEvent,
+    ReasoningMessageEndEvent,
+    ReasoningMessageStartEvent,
+    ReasoningStartEvent,
     RunErrorEvent,
     RunFinishedEvent,
     RunStartedEvent,
     StepFinishedEvent,
+    StateSnapshotEvent,
     StepStartedEvent,
     TextMessageContentEvent,
     TextMessageEndEvent,
@@ -21,14 +27,20 @@ from ag_ui.core import (
 )
 
 from boot.prepare_context_manager import build_context_manager
-from contracts.chat import Message, ToolMessage
+from contracts.chat import (
+    Message,
+    SystemMessage,
+    ToolCallBlock,
+    ToolMessage,
+    ToolResultBlock,
+)
 from plugins.context.manager import ContextManager
 from runtime import RoundRuntimeConfig, RuntimeConfig
 from runtime.fs.local import LocalWorkspace
 from runtime.meter import TokenMeter
 from runtime.provider.openai import OpenAIProvider
 from runtime.session import Round
-from runtime.shell.runner import LocalRunner
+from runtime.shell.runner import build_runner
 from tools import ToolContext, build_toolset
 
 from .tool_excutor import ToolExecutor
@@ -47,15 +59,23 @@ class LoopError(RuntimeError):
 
 
 class LoopEngine:
-    max_rounds = 50
-
     def __init__(
-        self, runtime_config: RuntimeConfig, *, emit: Emit | None = None
+        self,
+        runtime_config: RuntimeConfig,
+        *,
+        emit: Emit | None = None,
+        on_round: Callable[[Round], None] | None = None,
+        on_compact: Callable[[list[Message]], None] | None = None,
     ) -> None:
         self.runtime_config = runtime_config
         #: Called for every event a turn produces. ``None`` runs silently, which
         #: is what a script wants; a UI passes its transport's ``send``.
         self._emit = emit or (lambda event: None)
+        #: Durable-log seams. The engine owns no storage: the caller that wanted
+        #: a log receives each completed round (its transcript delta) and the
+        #: transcript that replaced history after a compaction.
+        self._on_round = on_round or (lambda round_: None)
+        self._on_compact = on_compact or (lambda transcript: None)
 
         self._initialize()
         self.current_model = None
@@ -78,7 +98,10 @@ class LoopEngine:
         # cannot drift apart.
         self.tools = build_toolset(
             self.runtime_config.tools,
-            ToolContext(workspace=self.workspace, runner=LocalRunner()),
+            ToolContext(
+                workspace=self.workspace,
+                runner=build_runner(self.runtime_config.sandbox_policy),
+            ),
         )
         self._budget = None
 
@@ -102,6 +125,26 @@ class LoopEngine:
                 measure=self.meter.measure,
             )
             self.tool_executor = ToolExecutor(self.tools, self.context_manager.tool_hook)
+
+    def restore(
+        self, transcript: list[Message], config: RoundRuntimeConfig
+    ) -> None:
+        """Continue a stored conversation.
+
+        The system prompt is not part of the stored log -- it is rebuilt from the
+        current workspace and tool set -- so a transcript that starts at the
+        first user message gets one prepended here. A transcript that already
+        carries a system message keeps the prompt it was created with, the same
+        rule :class:`~plugins.context.default.prompt.PromptBuilder` applies.
+        """
+        self._initialize_round_runtime(config)
+        if transcript and not any(
+            isinstance(message, SystemMessage) for message in transcript
+        ):
+            transcript = [*self.context_manager.bootstrap([]), *transcript]
+        self.history_transcript = list(transcript)
+        # Nothing in this process has been billed for the restored prefix yet.
+        self.meter.reset()
 
     @property
     def provider(self) -> OpenAIProvider:
@@ -146,7 +189,7 @@ class LoopEngine:
                 self.history_transcript, blocks
             )
 
-            for index in range(self.max_rounds):
+            for index in range(self.runtime_config.max_rounds):
                 self._emit(StepStartedEvent(step_name=f"round-{index}"))
                 round_ = await self._round(run_id, index)
                 self._emit(StepFinishedEvent(step_name=f"round-{index}"))
@@ -158,12 +201,34 @@ class LoopEngine:
                     return
 
             raise LoopError(
-                f"turn did not finish within {self.max_rounds} rounds "
+                f"turn did not finish within {self.runtime_config.max_rounds} rounds "
                 f"({len(self.history_transcript)} messages)"
             )
         except Exception as exc:
             self._emit(RunErrorEvent(message=str(exc), code=type(exc).__name__))
             raise
+
+    def _emit_state(
+        self, calls: list[ToolCallBlock], results: list[ToolResultBlock]
+    ) -> None:
+        """Publish the plan as agent state, when a call changed it.
+
+        The list is read from the call's own arguments rather than from the
+        rendered result: the arguments are what the model wrote, the result is
+        that list formatted for reading. A call that failed changed nothing, so
+        its arguments are not a new state.
+
+        ``todo`` is the one tool whose arguments are worth mirroring. Naming it
+        here rather than teaching every tool to publish state keeps the coupling
+        to one string in one place.
+        """
+        failed = {result.tool_call_id for result in results if result.is_error}
+        for call in calls:
+            if call.name != "todo" or call.id in failed or call.parse_error:
+                continue
+            todos = call.arguments.get("todos")
+            if isinstance(todos, list):
+                self._emit(StateSnapshotEvent(snapshot={"todos": todos}))
 
     async def _round(self, run_id: str, index: int) -> Round:
         """One model call and, when it asks for them, its tools."""
@@ -173,6 +238,7 @@ class LoopEngine:
             # The anchor described history that no longer exists.
             self.meter.reset()
             self.history_transcript = compacted
+            self._on_compact(compacted)
 
         round_ = Round.start(
             self.history_transcript,
@@ -185,6 +251,7 @@ class LoopEngine:
         # something to put in it, so a tool-only turn emits no empty message.
         message_id = f"{run_id}-{index}"
         opened = False
+        thinking = False
 
         def on_delta(text: str) -> None:
             nonlocal opened
@@ -195,6 +262,24 @@ class LoopEngine:
                 )
             self._emit(TextMessageContentEvent(message_id=message_id, delta=text))
 
+        def on_reasoning(text: str) -> None:
+            """Report the model's thinking as its own stream.
+
+            A separate AG-UI reasoning run keeps it out of the answer: the UI can
+            fold it away, and a later reader can tell what was said from what was
+            thought.
+            """
+            nonlocal thinking
+            if not thinking:
+                thinking = True
+                self._emit(ReasoningStartEvent(message_id=message_id))
+                self._emit(
+                    ReasoningMessageStartEvent(message_id=message_id, role="reasoning")
+                )
+            self._emit(
+                ReasoningMessageContentEvent(message_id=message_id, delta=text)
+            )
+
         round_.response = await self.provider.chat(
             self.current_model.model_name,
             self.current_inference_config,
@@ -202,7 +287,11 @@ class LoopEngine:
             tools=round_.tools,
             tool_choice=round_.tool_choice,
             on_delta=on_delta,
+            on_reasoning=on_reasoning,
         )
+        if thinking:
+            self._emit(ReasoningMessageEndEvent(message_id=message_id))
+            self._emit(ReasoningEndEvent(message_id=message_id))
         if opened:
             self._emit(TextMessageEndEvent(message_id=message_id))
         self.meter.observe(round_.response.usage, len(round_.messages))
@@ -235,11 +324,18 @@ class LoopEngine:
                         tool_call_id=result.tool_call_id,
                         content=result.content,
                         role="tool",
+                        # Not part of AG-UI's contract, but the wire event has a
+                        # place for it and the UI needs it to colour a failed
+                        # result without guessing from the text.
+                        raw_event={"isError": result.is_error},
                     )
                 )
+
+            self._emit_state(round_.tool_calls, results)
 
         round_.finish()
 
         # ④ what this round produced becomes the next request's past.
         self.history_transcript = [*self.history_transcript, *round_.to_messages()]
+        self._on_round(round_)
         return round_
